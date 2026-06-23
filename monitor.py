@@ -2,10 +2,10 @@ import os
 import requests
 import pandas as pd
 from datetime import datetime, timedelta
-from openai import OpenAI
+from groq import Groq
 
-# Initialize the OpenAI client securely using the GitHub environment secret
-client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
+# Initialize the free Groq client securely using your new GitHub environment secret
+client = Groq(api_key=os.environ.get("GROQ_API_KEY"))
 
 # Configure time window (Last 7 days)
 DAYS_BACK = 7
@@ -28,11 +28,9 @@ lit_url = "https://data.cityofnewyork.us/resource/59kj-x8nc.json"
 lit_params = {"$where": f"caseopendate > '{cutoff}'", "$limit": 500}
 
 try:
-    # Safe Connection: Explicit 20-second timeout to handle city server lag
     lit_response = requests.get(lit_url, params=lit_params, timeout=20)
     lit_data = lit_response.json()
     
-    # Safe Parsing: Smooth handling of empty holiday or quiet data weeks
     if isinstance(lit_data, list) and len(lit_data) > 0:
         lit_df = pd.DataFrame(lit_data)
         if 'boroid' in lit_df.columns:
@@ -68,7 +66,7 @@ except Exception as e:
     print(f"⚠️ DOB Violations data pull bypassed: {e}")
 
 # ============================================
-# SAFE AGGREGATION ENGINE (Prevents Missing Column Crashes)
+# SAFE AGGREGATION ENGINE
 # ============================================
 total_lit = len(lit_df)
 total_viol = len(viol_df)
@@ -83,7 +81,7 @@ if total_viol > 0 and 'boro' in viol_df.columns:
     viol_summary_str = viol_df['boro'].value_counts().to_string()
 
 # ============================================
-# AI ANALYSIS AND LINKEDIN GENERATION ENGINE
+# AI ANALYSIS AND LINKEDIN GENERATION ENGINE (GROQ LAYER)
 # ============================================
 analysis_prompt = f"""
 You are an expert commercial real estate credit risk intelligence analyst.
@@ -109,9 +107,9 @@ Please generate an institutional-grade assessment containing:
 """
 
 try:
-    # Using modern SDK syntax with the fast, cost-efficient gpt-4o-mini model
+    # Using Groq's high-performance, free-tier friendly Llama 3 model
     response = client.chat.completions.create(
-        model="gpt-4o-mini",
+        model="llama-3.1-8b-instant",
         messages=[{"role": "user", "content": analysis_prompt}],
         max_tokens=600,
         temperature=0.7
